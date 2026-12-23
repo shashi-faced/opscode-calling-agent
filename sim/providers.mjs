@@ -60,6 +60,7 @@ export async function startProviders({ script, replies = {}, seed = 1, times = T
       });
     });
   });
+  server.keepAliveTimeout = 300_000; // like the real services: idle connections stay open
   server.on('connection', () => { stats.connections++; });
 
   // ------------------------------------------------------------ sockets
