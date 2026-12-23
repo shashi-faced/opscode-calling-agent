@@ -1,0 +1,4 @@
+node_modules/
+.agent-manifest.json
+reports/
+*.log
