@@ -1,0 +1,21 @@
+{
+  "name": "@opscode/calling-agent",
+  "version": "0.1.0",
+  "description": "Opscode Calling Agent: phones one number you confirm and holds a live spoken conversation in the role you describe, in Hindi, English or Hinglish. Voice-to-voice (OpenAI GPT-Live) or a low-latency pipeline (Claude or OpenAI with Sarvam or ElevenLabs).",
+  "type": "module",
+  "bin": { "opscode-calling-agent": "bin/calling-agent.mjs" },
+  "main": "src/tools.mjs",
+  "files": ["bin", "src", "agent", "sim", "docs", "README.md"],
+  "engines": { "node": ">=20.18.1" },
+  "scripts": {
+    "test": "node --test --test-concurrency=4 test/*.test.mjs",
+    "sim": "node sim/run.mjs"
+  },
+  "license": "MIT",
+  "author": "Opscode",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "undici": "^7.0.0",
+    "ws": "^8.23.0"
+  }
+}
