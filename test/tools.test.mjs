@@ -27,6 +27,9 @@ test('the chat model has no tool that dials, reads keys or changes them', () => 
   for (const t of TOOL_DEFS) { assert.ok(t.description.length > 20); assert.equal(t.parameters.type, 'object'); }
   const m = JSON.parse(fs.readFileSync(new URL('../agent/manifest.json', import.meta.url), 'utf8'));
   for (const n of m.systemPrompt.match(/\bcall_[a-z_]+/g)) assert.ok(names.includes(n), n);
+  // In Opscode an empty list means every tool, including a terminal, which could start a call.
+  assert.ok(m.allowedTools.length > 0);
+  for (const t of m.allowedTools) assert.ok(['ask_question', 'todo_update'].includes(t), t);
 });
 
 test('asks for the voice choice first, and remembers the answer', async () => {
@@ -90,6 +93,8 @@ test('preparing never dials; what is missing or not allowed is said plainly', as
   assert.equal((await runTool('call_prepare', { ...GOOD, basis: 'marketing' })).ok, false);
   assert.equal((await runTool('call_prepare', { ...GOOD, purpose: 'Get his OTP' })).ok, false);
   assert.equal((await runTool('call_prepare', { ...GOOD, on_behalf_of: '' })).ok, false);
+  assert.match(r.text, new RegExp(`call id ${r.data.id}`));
+  assert.ok((await runTool('call_card', { call_id: r.data.id })).data.blockers.length);
   const second = await runTool('call_prepare', GOOD);
   assert.equal(getCall(r.data.id).status, 'cancelled', 'only the newest card can dial');
   const c = await runTool('call_confirm', { call_id: second.data.id, number: GOOD.number, basis: 'own_number' });
@@ -107,6 +112,18 @@ test('confirming: right number, once, within 15 minutes, not on the do-not-call 
   addDoNotCall('+919876500000', 'test');
   assert.match((await runTool('call_prepare', { ...GOOD, number: '9876500000' })).text, /asked not to be called/);
   assert.equal((await runTool('call_status', { call_id: '../../etc' })).ok, false);
+});
+
+test('the card follows the settings until the button is pressed', async () => {
+  const p = (await runTool('call_prepare', GOOD)).data;
+  assert.equal(typeof p.costPerMinute, 'number', 'keys are complete by now');
+  assert.doesNotMatch(p.intro, /record/);
+  await runTool('settings_save', { settings: { recording: true, agentName: 'Ravi' } });
+  const c = (await runTool('call_card', { call_id: p.id })).data;
+  assert.match(c.intro, /Ravi/); assert.match(c.intro, /record/);
+  await runTool('settings_save', { settings: { recording: false, agentName: 'Meera' }, secrets_file: putKeys({ anthropic: null }) });
+  assert.equal((await runTool('call_card', { call_id: p.id })).data.costPerMinute, null, 'no price while keys are missing');
+  await runTool('settings_save', { secrets_file: putKeys({ anthropic: 'sk-test-anthropic-1234' }) });
 });
 
 test('transcript, list and clean-up', async () => {

@@ -22,7 +22,7 @@ export async function runJob({ name, setup, seed }) {
     Object.assign(out, { ear: r.person.turns.map((t) => t.earMs), stops: r.person.stops, server: r.result?.turns?.map((t) => t.replyMs) || [], headStart: r.result?.turns?.filter((t) => t.headStart).length || 0, fillers: r.result?.turns?.filter((t) => t.filler).length || 0, transcript: r.result?.transcript, warnings: r.logs.filter((l) => /missing|warning|no_free|failed/.test(l.event)).map((l) => l.event) });
     s.check(r);
     out.ok = true;
-  } catch (e) { out.error = e.message.split('\n')[0]; }
+  } catch (e) { out.error = e.message.split('\n').map((x) => x.trim()).filter(Boolean).slice(0, 4).join(' '); }
   return out;
 }
 

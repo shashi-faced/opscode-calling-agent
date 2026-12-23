@@ -7,7 +7,6 @@ import { msOf } from '../audio/mulaw.mjs';
 import { heardPart } from '../engine/phrases.mjs';
 import { speechProblem } from '../guard/speech.mjs';
 
-export const REALTIME_MODELS = ['gpt-realtime-2.1', 'gpt-realtime-2.1-mini'];
 
 const END_TOOL = {
   type: 'function', name: 'end_call', description: 'Hang up the phone. Call this only after you have said goodbye.',

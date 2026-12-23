@@ -3,7 +3,6 @@ import Anthropic from '@anthropic-ai/sdk';
 import { warmFetch } from '../http.mjs';
 import { ProviderError, statusHint } from '../socket.mjs';
 
-export const CLAUDE_MODELS = ['claude-haiku-5-5', 'claude-sonnet-5-6', 'claude-opus-5-6'];
 
 export class ClaudeLlm {
   // The address is always given: otherwise the SDK would take one, or another sign-in, from the environment.

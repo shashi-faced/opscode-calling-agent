@@ -13,7 +13,7 @@ import { SCRIPT, REPLIES } from '../sim/scenarios.mjs';
 const BIN = path.join(import.meta.dirname, '..', 'bin', 'calling-agent.mjs');
 const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
-async function world({ act = async () => {}, phonePlan, settings = {}, keys = KEYS, ringMs }) {
+async function world({ act = async () => {}, phonePlan, settings = {}, keys = KEYS, ringMs, prepare = {} }) {
   const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'calling-e2e-'));
   const providers = await startProviders({ script: SCRIPT, replies: REPLIES, seed: 3 });
   const phone = await startPhone({ script: SCRIPT, act, plan: phonePlan, seed: 3, ringMs });
@@ -24,7 +24,7 @@ async function world({ act = async () => {}, phonePlan, settings = {}, keys = KE
   fs.writeFileSync(f, JSON.stringify({ anthropic: keys.anthropic, sarvam: keys.sarvam, openai: keys.openai, ...ACCOUNT }));
   const saved = await tool('settings_save', { settings: { voiceProvider: 'sarvam', callerId: '+918012345678', ...settings }, secrets_file: f });
   assert.equal(saved.ok, true, saved.text);
-  const card = await tool('call_prepare', { number: '9800000000', purpose: 'Ask if the filter works', role: 'customer support', on_behalf_of: 'Sharma Filters', basis: 'own_number' });
+  const card = await tool('call_prepare', { number: '9800000000', purpose: 'Ask if the filter works', role: 'customer support', on_behalf_of: 'Sharma Filters', basis: 'own_number', ...prepare });
   assert.equal(card.ok, true, card.text);
   const confirm = () => tool('call_confirm', { call_id: card.data.id, number: '9800000000', basis: 'own_number' });
   const status = async () => (await tool('call_status', { call_id: card.data.id })).data;
@@ -55,8 +55,8 @@ test('a complete call: confirm, talk, goodbye, summary, recording', { concurrenc
       try { await w.confirm(); await w.until((x) => x.status === 'ringing'); assert.equal((await w.tool('call_hangup')).ok, true); const s = await w.until((x) => x.status === 'ended'); assert.equal(s.outcome, 'stopped'); assert.equal(w.phone.person.hangupRequested, true); } finally { await w.close(); }
     }),
     t.test('hang up button during the call', async () => {
-      const w = await world({ act: async (p) => { await p.over; } });
-      try { await w.confirm(); await w.until((x) => x.status === 'talking'); await sleep(1500); await w.tool('call_hangup', { call_id: w.id }); const s = await w.until((x) => x.status === 'ended'); assert.equal(s.outcome, 'stopped'); assert.equal(s.endedBy, 'you'); } finally { await w.close(); }
+      const w = await world({ act: async (p) => { await p.wait(300); await p.say(0); await p.over; }, prepare: { language: 'english' } });
+      try { await w.confirm(); const live = await w.until((x) => x.status === 'talking' && x.transcript.some((l) => l.who === 'agent')); assert.match(live.transcript.find((l) => l.who === 'agent').text, /^Hello, this is Asha.*AI assistant/); assert.match(live.plannedEngine, /Indian English/, 'the voice fits the language of this call'); await w.tool('call_hangup', { call_id: w.id }); const s = await w.until((x) => x.status === 'ended'); assert.equal(s.outcome, 'stopped'); assert.equal(s.endedBy, 'you'); } finally { await w.close(); }
     }),
     t.test('wrong key: nothing is dialled, the reason is clear', async () => {
       const w = await world({ keys: { ...KEYS, sarvam: 'wrong-wrong-key' } });
@@ -64,7 +64,7 @@ test('a complete call: confirm, talk, goodbye, summary, recording', { concurrenc
     }),
     t.test('setup test with the real adapters', async () => {
       const w = await world({});
-      try { const r = await w.tool('settings_test'); assert.match(r.text, /first word after \d+ ms/); assert.match(r.text, /first sound after \d+ ms/); assert.match(r.text, /OK {2}Phone company \(Plivo\)/); assert.match(r.data.verdict, /about \d\.\d s/); } finally { await w.close(); }
+      try { const r = await w.tool('settings_test'); assert.match(r.text, /first word after \d+ ms/); assert.match(r.text, /first sound after \d+ ms/); assert.match(r.text, /Heard: "आपका order कल शाम तक पहुँच जाएगा।?"/); assert.match(r.text, /OK {2}Phone company \(Plivo\)/); assert.match(r.data.verdict, /about \d\.\d s/); } finally { await w.close(); }
     }),
   ]);
 });

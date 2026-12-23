@@ -28,9 +28,9 @@ const NUMBER_WORD = /^(\d+|zero|one|two|three|four|five|six|seven|eight|nine|ten
 
 /**
  * How long must the person be quiet before we answer (ms)?
- * text: what they said so far. turnProbability: the transcriber's own guess, if it has one.
+ * text: what they said so far.
  */
-export function endpointDelay(text, { turnProbability = null } = {}) {
+export function endpointDelay(text) {
   const w = wordsOf(text);
   if (!w.length) return 1200;
   const last = w[w.length - 1];
@@ -41,14 +41,35 @@ export function endpointDelay(text, { turnProbability = null } = {}) {
   else if (w.length <= 3 && w.every((x) => SHORT_ANSWER.has(x))) ms = 340;
   else if (ends) ms = 320;
   else ms = 480;
-  if (typeof turnProbability === 'number') {
-    if (turnProbability >= 0.85) ms = Math.min(ms, 260);
-    else if (turnProbability <= 0.3) ms = Math.max(ms, 850);
-  }
   return ms;
 }
 
-/** Does the final transcript say the same as the text a draft reply was built on? */
+// Words that may come or go between two versions of the same transcript without changing what was said.
+const EMPTY_WORD = new Set('जी हूँ हूं है हैं हो तो ji hoon hun hai hain ho toh the a an please um uh hmm'.split(' '));
+
+/** The same word in another spelling ("thank"/"thanks", "लगेगा"/"लगेगी"), not another word ("Monday"/"Sunday"). */
+function sameWord(a, b) {
+  if (a === b) return true;
+  const long = Math.max(a.length, b.length);
+  if (long < 4 || Math.abs(a.length - b.length) > 1 || a[0] !== b[0]) return false;
+  return editCost([...a], [...b], (x, y) => (x === y ? 0 : 1), () => 1) <= 1;
+}
+
+function editCost(x, y, change, drop) {
+  let row = [0];
+  for (const w of y) row.push(row.at(-1) + drop(w));
+  for (const v of x) {
+    const next = [row[0] + drop(v)];
+    y.forEach((w, j) => next.push(Math.min(row[j + 1] + drop(v), next[j] + drop(w), row[j] + change(v, w))));
+    row = next;
+  }
+  return row.at(-1);
+}
+
+/**
+ * Does the final transcript say the same as the text a draft reply was built on? Strict on purpose: a wrong "yes"
+ * answers something the person did not say, a wrong "no" only costs a few hundred milliseconds.
+ */
 export function sameMeaning(a, b) {
   const x = wordsOf(a);
   const y = wordsOf(b);
@@ -58,20 +79,8 @@ export function sameMeaning(a, b) {
   if (digits(a) !== digits(b)) return false;
   const negative = /^(no|not|nahi|nahin|mat|dont|didnt|cant|wont|never|नहीं|नही|मत|ना)$/;
   if (x.filter((t) => negative.test(t)).length !== y.filter((t) => negative.test(t)).length) return false;
-  // Word edit distance: one small difference in a longer sentence is fine.
-  let row = y.map((_, i) => i + 1);
-  let prevDiag;
-  for (let i = 0; i < x.length; i++) {
-    prevDiag = i;
-    let left = i + 1;
-    for (let j = 0; j < y.length; j++) {
-      const v = Math.min(row[j] + 1, left + 1, prevDiag + (x[i] === y[j] ? 0 : 1));
-      prevDiag = row[j];
-      row[j] = v;
-      left = v;
-    }
-  }
-  return row[y.length - 1] <= Math.floor(Math.max(x.length, y.length) * 0.18);
+  const cost = editCost(x, y, (v, w) => (v === w ? 0 : sameWord(v, w) ? 1 : Infinity), (w) => (EMPTY_WORD.has(w) ? 0.5 : Infinity));
+  return cost <= Math.max(0.5, Math.floor(Math.max(x.length, y.length) * 0.18));
 }
 
 /**

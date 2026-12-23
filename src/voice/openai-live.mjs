@@ -7,14 +7,6 @@ import { msOf, silence } from '../audio/mulaw.mjs';
 import { isGoodbye } from '../engine/phrases.mjs';
 import { speechProblem } from '../guard/speech.mjs';
 
-export const LIVE_VOICES = [
-  { id: 'nira', label: 'Nira, Hindi', gender: 'female', language: 'hindi' },
-  { id: 'aabha', label: 'Aabha, Indian English', gender: 'female', language: 'english' },
-  { id: 'marin', label: 'Marin', gender: 'female' },
-  { id: 'meridian', label: 'Meridian', gender: 'male' },
-  { id: 'stone', label: 'Stone', gender: 'male' },
-  { id: 'vesper', label: 'Vesper', gender: 'male' },
-];
 
 const CUSHION_MS = 60; // against uneven arrival
 const OVER_MS = 320; // longer than "haan"

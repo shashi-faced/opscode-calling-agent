@@ -3,13 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { dir, home, readJson, writeJson } from './store.mjs';
-import { CLAUDE_MODELS } from './llm/claude.mjs';
-import { OPENAI_MODELS } from './llm/openai.mjs';
-import { SARVAM_VOICES } from './tts/sarvam.mjs';
-import { ELEVEN_MODELS, ELEVEN_DEFAULT_VOICE } from './tts/elevenlabs.mjs';
-import { OPENAI_READER_VOICES } from './tts/openai.mjs';
-import { LIVE_VOICES } from './voice/openai-live.mjs';
-import { REALTIME_MODELS } from './voice/openai-realtime.mjs';
+import { CLAUDE_MODELS, ELEVEN_DEFAULT_VOICE, ELEVEN_MODELS, LIVE_VOICES, OPENAI_MODELS, OPENAI_READER_VOICES, REALTIME_MODELS, SARVAM_VOICES } from './choices.mjs';
 
 export const SECRETS = {
   openai: 'OpenAI API key',

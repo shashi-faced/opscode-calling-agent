@@ -27,6 +27,11 @@ test('head start is kept only when nothing important changed', () => {
   assert.equal(sameMeaning('send 2 pieces to my home address please today', 'send 3 pieces to my home address please today'), false);
   assert.equal(sameMeaning('i want to buy the bigger one today', 'i dont want to buy the bigger one today'), false);
   assert.equal(sameMeaning('haan', 'nahi'), false);
+  // One other word is another meaning, however long the sentence is.
+  assert.equal(sameMeaning('please send the new filter to my home on monday', 'please send the new filter to my home on tuesday'), false);
+  assert.equal(sameMeaning('please send the new filter to my home on monday', 'please send the new filter to my home on sunday'), false);
+  assert.equal(sameMeaning('नहीं बस इतना ही था', 'नहीं बस इतना ही था धन्यवाद'), false);
+  assert.equal(sameMeaning('हाँ जी बोलिए मैं सुन रहा', 'हाँ जी बोलिए मैं सुन रहा हूँ'), true);
   assert.equal(sameMeaning('कल सुबह', 'कल सुबह ग्यारह बजे'), false);
 });
 

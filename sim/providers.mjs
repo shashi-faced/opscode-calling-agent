@@ -2,7 +2,8 @@
 // documentation (read 24 Dec 2026), refuse wrong keys, and answer with realistic, varied delays.
 import http from 'node:http';
 import { WebSocketServer } from 'ws';
-import { Ear, agentVoice, delay, isSound, random } from './sound.mjs';
+import { Ear, agentVoice as anyVoice, delay, isSound, random, sentence } from './sound.mjs';
+import { SAMPLE } from '../src/check.mjs';
 
 export const TIMES = { // median and 95th percentile, ms
   partial: [180, 300], final: [220, 400], firstWord: [450, 800], voice: [180, 320], voiceToVoice: [550, 850],
@@ -15,7 +16,10 @@ export { KEYS };
  * script: the pretend person's sentences. replies: { sentence: answer } for the model; otherwise a standard answer.
  * trouble: { sttDiesAfterMs, llmStatus, … } for failure tests.
  */
-export async function startProviders({ script, replies = {}, seed = 1, times = TIMES, trouble = {} }) {
+export async function startProviders({ script: people, replies = {}, seed = 1, times = TIMES, trouble = {} }) {
+  // "Test my setup" lets the voice speak to the listener, so this one sentence has to be understood too.
+  const script = [...people, SAMPLE.hinglish];
+  const agentVoice = (text) => (text.trim() === SAMPLE.hinglish ? sentence(script.length - 1, text.trim()) : anyVoice(text));
   const rnd = random(seed);
   const d = (k) => delay(rnd, ...times[k]);
   const stats = { llmRequests: 0, connections: 0, systems: [], conversations: [], ttsTexts: [], clears: 0, live: [] };

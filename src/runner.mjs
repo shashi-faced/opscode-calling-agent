@@ -24,13 +24,13 @@ export async function summarise({ plan, secrets, call, transcript }) {
 }
 
 export async function runCall(id) {
-  const settings = loadSettings();
+  const call = getCall(id);
+  const settings = { ...loadSettings(), language: call.language }; // as shown on the card
   const secrets = loadSecrets();
   const clean = scrubber(secrets);
   const t0 = Date.now();
   const log = (event, data = {}) => { try { addLog(id, JSON.parse(clean(JSON.stringify({ at: Date.now() - t0, event, ...data })))); } catch { /* logging never stops a call */ } };
   const save = (patch) => updateCall(id, patch);
-  const call = getCall(id);
   const state = { stop: false };
   let server; let control; let tunnel; let session; let carrier; let carrierCallId; let recorder; let finished = false;
 
@@ -56,7 +56,6 @@ export async function runCall(id) {
     const phone = resolveCarrier(settings, secrets);
     if (!plan.ok) throw new Error(`Missing: ${plan.missing.join('; ')}.`);
     if (!phone.ok) throw new Error(`Missing: ${phone.missing.join('; ')}.`);
-    plan.language = call.language || plan.language;
 
     control = new ControlServer({ onHangUp: hangUp, getState: () => getCall(id) });
     save({ control: await control.start(), engine: plan.summary });

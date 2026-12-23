@@ -1,6 +1,5 @@
 // What the chat model can do (TOOL_DEFS), and what only the app can do for the user (APP_ACTIONS).
 // The chat model can prepare a call but has no way to dial: dialling needs the button on the call card.
-import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -60,8 +59,24 @@ function setupText() {
   const program = v.settings.tunnel === 'own' ? true : !!findProgram(v.settings.tunnel);
   if (!program) lines.push(`Phone connection: the program ${v.settings.tunnel} is not installed on this laptop. It is needed for real calls, not for "Talk to it".`);
   if (v.plan.ok) lines.push(`Estimated cost: about ₹${(v.plan.rupeesPerMinute + v.carrier.rupeesPerMinute).toFixed(1)} a minute (AI and voice ₹${v.plan.rupeesPerMinute}, phone ₹${v.carrier.rupeesPerMinute}).`);
-  if (!v.plan.ok || !v.carrier.ok) lines.push('Keys are typed into this agent\'s settings (gear button above the message box), never into the chat.');
+  if (!v.plan.ok || !v.carrier.ok) lines.push('Keys are typed into this agent\'s settings (the "📞 Call settings" button at the top of the chat), never into the chat.');
   return { text: lines.join('\n'), data: { plan: v.plan, carrier: v.carrier, tunnelReady: program } };
+}
+
+/** What still stands between the card and the button. */
+function readiness(settings, plan, phone, basis) {
+  const blockers = [...plan.missing, ...phone.missing];
+  if (settings.tunnel !== 'own' && !findProgram(settings.tunnel)) blockers.push(`the program ${settings.tunnel} on this laptop`);
+  return { blockers, hours: hoursProblem({ basis }), needsVoiceChoice: plan.needsVoiceChoice };
+}
+
+/** What the current settings mean for this call: the card shows it, and exactly this is used for the call. */
+function planned(settings, c) {
+  const plan = resolvePlan({ ...settings, language: c.language });
+  const phone = resolveCarrier(settings);
+  const { agentName, recording } = settings;
+  const intro = fixedLines({ language: c.language, gender: plan.gender, agentName, onBehalfOf: c.onBehalfOf, opening: c.opening, recording }).opening;
+  return { plan, phone, call: { agentName, recording, intro, carrier: phone.name, plannedEngine: plan.ok ? plan.summary : null, costPerMinute: plan.ok ? Math.round((plan.rupeesPerMinute + phone.rupeesPerMinute) * 10) / 10 : null } };
 }
 
 function prepare(p) {
@@ -80,22 +95,17 @@ function prepare(p) {
   const problems = promptProblems({ prompt: `${purpose}\n${facts}\n${opening}`, role, onBehalfOf });
   if (opening && speechProblem(opening)) problems.push('The opening question cannot be used.');
   if (problems.length) return no(problems.join(' '));
-  const plan = resolvePlan();
-  const phone = resolveCarrier();
-  const when = hoursProblem({ basis: p.basis });
   const past = historyProblem({ e164: num.e164, calls: listCalls(), doNotCall: doNotCallList() });
   if (past) return no(past);
   const language = ['hinglish', 'hindi', 'english'].includes(p.language) ? p.language : settings.language;
   const maxMinutes = Math.min(20, Math.max(1, Number(p.max_minutes) || settings.maxMinutes));
-  const agentName = settings.agentName;
-  const intro = fixedLines({ language, gender: plan.gender, agentName, onBehalfOf, opening, recording: settings.recording }).opening;
+  const { plan, phone, call: details } = planned(settings, { language, onBehalfOf, opening });
   cleanUp(settings.keepDays);
   for (const c of listCalls(20)) if (c.status === 'waiting') updateCall(c.id, { status: 'cancelled' }); // only the newest card can dial
-  const blockers = [...plan.missing, ...phone.missing];
-  if (settings.tunnel !== 'own' && !findProgram(settings.tunnel)) blockers.push(`the program ${settings.tunnel} on this laptop`);
-  const call = createCall({ number: num.e164, typed: String(p.number).slice(0, 24), purpose, role, onBehalfOf, facts, opening, basis: p.basis, language, maxMinutes, agentName, recording: settings.recording, intro, plannedEngine: plan.summary, costPerMinute: Math.round((plan.rupeesPerMinute + phone.rupeesPerMinute) * 10) / 10, carrier: phone.name });
-  const view = { ...callView(call), blockers, hours: when, needsVoiceChoice: plan.needsVoiceChoice };
-  return ok([`Call card shown for ${num.e164}. NOT dialled. The user must check the card and press "Call now".`, blockers.length ? `Still missing before it can dial: ${blockers.join('; ')}.` : '', when || '', `First words: "${intro}"`].filter(Boolean).join('\n'), view);
+  const ready = readiness(settings, plan, phone, p.basis);
+  const call = createCall({ number: num.e164, typed: String(p.number).slice(0, 24), purpose, role, onBehalfOf, facts, opening, basis: p.basis, language, maxMinutes, ...details });
+  const view = { ...callView(call), ...ready };
+  return ok([`Call card shown for ${num.e164}. NOT dialled. The user must check the card and press "Call now". (call id ${call.id})`, ready.blockers.length ? `Still missing before it can dial: ${ready.blockers.join('; ')}.` : '', ready.hours || '', `First words: "${details.intro}"`].filter(Boolean).join('\n'), view);
 }
 
 function confirm(p) {
@@ -104,8 +114,7 @@ function confirm(p) {
   const typed = parseNumber(p.number, { allowedCountries: loadSettings().allowedCountries.map(String) });
   if (!typed.ok || typed.e164 !== c.number) return no('The number does not match the one on the card.');
   if (!BASIS[p.basis]) return no('Choose why this person may be called.');
-  const plan = resolvePlan();
-  const phone = resolveCarrier();
+  const { plan, phone, call: details } = planned(loadSettings(), c);
   const missing = [...plan.missing, ...phone.missing];
   if (missing.length) return no(`Still missing: ${missing.join('; ')}.`);
   const block = hoursProblem({ basis: p.basis }) || historyProblem({ e164: c.number, calls: listCalls(), doNotCall: doNotCallList() });
@@ -113,7 +122,7 @@ function confirm(p) {
   const running = activeCall();
   if (running) return no(`Another call is running (${running.number}). One call at a time.`);
   if (!claim(c.id)) return no('This call was already started.');
-  updateCall(c.id, { status: 'preparing', basis: p.basis, confirmedAt: Date.now() });
+  updateCall(c.id, { ...details, status: 'preparing', basis: p.basis, confirmedAt: Date.now() });
   const child = spawn(process.execPath, [BIN, 'run-call', c.id], { detached: true, stdio: 'ignore', env: process.env });
   updateCall(c.id, { pid: child.pid });
   child.unref();
@@ -161,6 +170,14 @@ const HANDLERS = {
 
 const APP_ACTIONS = {
   call_confirm: confirm,
+  /** Everything the call card shows; asked every second or so while a call runs. */
+  call_card: (p) => {
+    const c = getCall(p.call_id);
+    const view = { ...callView(c), basisChoices: BASIS };
+    if (c.status !== 'waiting') return ok('', view);
+    const { plan, phone, call: details } = planned(loadSettings(), c);
+    return ok('', { ...view, ...details, ...readiness(loadSettings(), plan, phone, c.basis) });
+  },
   settings_get: () => ok('', publicView()),
   settings_save: (p) => {
     const secrets = p.secrets_file ? takeSecretsFile(p.secrets_file) : null;

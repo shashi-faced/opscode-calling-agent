@@ -2,7 +2,6 @@
 import { warmFetch, sseEvents } from '../http.mjs';
 import { ProviderError, statusHint } from '../socket.mjs';
 
-export const OPENAI_MODELS = ['gpt-6-luna'];
 
 export class OpenAiLlm {
   constructor({ apiKey, model = 'gpt-6-luna', base = 'https://api.openai.com' }) {

@@ -5,10 +5,6 @@ import { Tts } from './base.mjs';
 import { openSocket, closeSocket, send, parse, ProviderError, statusHint } from '../socket.mjs';
 import { sameMeaning } from '../engine/phrases.mjs';
 
-export const OPENAI_READER_VOICES = [
-  { id: 'marin', label: 'Marin', gender: 'female' },
-  { id: 'cedar', label: 'Cedar', gender: 'male' },
-];
 
 export class OpenAiTts extends Tts {
   constructor({ apiKey, voice = 'marin', languageLabel = 'Hinglish', model = 'gpt-realtime-2.1-mini', base = 'wss://api.openai.com', log }) {

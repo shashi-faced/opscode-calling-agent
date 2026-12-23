@@ -4,11 +4,10 @@
 // - eleven_flash_v2_5 over the multi-context socket: one connection, one context per reply.
 // https://elevenlabs.io/docs/api-reference/text-to-dialogue/ttd-websocket and
 // https://elevenlabs.io/docs/api-reference/text-to-speech/v-1-text-to-speech-voice-id-multi-stream-input, read 24 Dec 2026
+import { ELEVEN_DEFAULT_VOICE } from '../choices.mjs';
 import { PooledTts, Line, Tts } from './base.mjs';
 import { openSocket, closeSocket, send, parse, ProviderError, statusHint } from '../socket.mjs';
 
-export const ELEVEN_MODELS = ['eleven_v4_turbo', 'eleven_flash_v2_5'];
-export const ELEVEN_DEFAULT_VOICE = '21m00Tcm4TlvDq8ikWAM'; // the voice used in ElevenLabs' own examples
 
 class DialogueLine extends Line {
   constructor(o) { super(); this.o = o; this.reusable = false; this.first = true; }

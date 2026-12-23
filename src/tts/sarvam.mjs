@@ -3,18 +3,6 @@
 import { PooledTts, Line } from './base.mjs';
 import { openSocket, closeSocket, send, parse, ProviderError, statusHint } from '../socket.mjs';
 
-// Persona names from Sarvam's voice page: <name>_<language>_<style>. "enhi" = mixed English and Hindi.
-export const SARVAM_VOICES = [
-  { id: 'simran_enhi_customer', label: 'Simran, Hinglish', gender: 'female', language: 'hinglish' },
-  { id: 'ishita_enhi_customer', label: 'Ishita, Hinglish', gender: 'female', language: 'hinglish' },
-  { id: 'shalini_enhi_customer', label: 'Shalini, Hinglish', gender: 'female', language: 'hinglish' },
-  { id: 'sunny_enhi_customer', label: 'Sunny, Hinglish', gender: 'male', language: 'hinglish' },
-  { id: 'aparna_hi_customer', label: 'Aparna, Hindi', gender: 'female', language: 'hindi' },
-  { id: 'ritu_hi_customer', label: 'Ritu, Hindi', gender: 'female', language: 'hindi' },
-  { id: 'shubh_hi_customer', label: 'Shubh, Hindi', gender: 'male', language: 'hindi' },
-  { id: 'simran_en_customer', label: 'Simran, Indian English', gender: 'female', language: 'english' },
-  { id: 'ishita_en_customer', label: 'Ishita, Indian English', gender: 'female', language: 'english' },
-];
 
 class SarvamLine extends Line {
   constructor(o) { super(); this.o = o; this.flushes = 0; this.ended = false; }

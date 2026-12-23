@@ -8,7 +8,7 @@ import { silence } from './audio/mulaw.mjs';
 import { findProgram } from './tunnel.mjs';
 
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
-const SAMPLE = { hinglish: 'आपका order कल शाम तक पहुँच जाएगा।', hindi: 'आपका सामान कल शाम तक पहुँच जाएगा।', english: 'Your order will arrive by tomorrow evening.' };
+export const SAMPLE = { hinglish: 'आपका order कल शाम तक पहुँच जाएगा।', hindi: 'आपका सामान कल शाम तक पहुँच जाएगा।', english: 'Your order will arrive by tomorrow evening.' };
 const ASK = { hinglish: 'मेरा order कब आएगा?', hindi: 'मेरा सामान कब आएगा?', english: 'When will my order arrive?' };
 
 async function pipelineChecks(plan, secrets, add) {
@@ -54,6 +54,7 @@ async function pipelineChecks(plan, secrets, add) {
       const r = await Promise.race([got, wait(6000)]);
       if (failure) throw failure;
       if (!r) throw new Error('no text came back.');
+      if (!r.text?.trim()) throw new Error(`it is connected, but understood nothing. Said: "${SAMPLE[plan.language]}"`);
       finalMs = r.at - end;
       return `text after ${Math.round(finalMs)} ms. Said: "${SAMPLE[plan.language]}" Heard: "${r.text}"`;
     } finally { stt.close(); }
