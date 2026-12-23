@@ -39,7 +39,7 @@ if (process.send) {
   const main = 'sarvam+claude';
   for (const name of Object.keys(SCENARIOS)) if ((!only || only === name) && (!oneSetup || oneSetup === main) && name !== 'conversation') jobs.push({ name, setup: main, seed: 7 });
   // The behaviours that depend on the engine are repeated with the others.
-  const elsewhere = { 'gpt-live': ['interruption', 'backchannel', 'donotcall', 'hangup', 'voicemail'], 'gpt-realtime': ['interruption', 'donotcall', 'hangup'], 'elevenlabs+claude': ['interruption', 'pause', 'backchannel'], 'elevenlabs-flash+claude': ['interruption', 'backchannel'], 'openai-steps': ['interruption', 'pause', 'backchannel'] };
+  const elsewhere = { 'gpt-live': ['interruption', 'backchannel', 'noise', 'donotcall', 'hangup', 'voicemail'], 'gpt-realtime': ['interruption', 'donotcall', 'hangup'], 'elevenlabs+claude': ['interruption', 'pause', 'backchannel'], 'elevenlabs-flash+claude': ['interruption', 'backchannel'], 'openai-steps': ['interruption', 'pause', 'backchannel'] };
   for (const [setup, names] of Object.entries(elsewhere)) for (const name of names) if ((!only || only === name) && (!oneSetup || oneSetup === setup)) jobs.push({ name, setup, seed: 7 });
   for (const setup of Object.keys(SETUPS)) if ((!only || only === 'conversation') && (!oneSetup || oneSetup === setup)) { const n = setup === main || setup === 'gpt-live' ? runs : Math.ceil(runs / 2); for (let i = 0; i < n; i++) jobs.push({ name: 'conversation', setup, seed: 100 + i }); }
   const workers = Math.min(4, Math.ceil(jobs.length / 4));

@@ -79,7 +79,7 @@ The reply plays at whichever is later: "ready" or "turn confirmed". So the wait 
 
 GPT-Live decides by itself when to speak, so there is one stage: network there, model, network back. Phone audio passes through unchanged. Our share is under 10 ms per frame plus a 60 ms jitter cushion.
 
-When the person speaks over it for 320 ms (longer than "haan"), the phone goes quiet at once. If the model carries on, it was not an interruption and the rest plays after all.
+When the person speaks over it for 180 ms, the phone goes quiet at once. If it was only a short sound ("haan", a cough), or if the model carries on, the rest plays after all.
 
 ## What gets reported
 

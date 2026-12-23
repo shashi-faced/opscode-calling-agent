@@ -88,7 +88,7 @@ person speaks again before release ► draft thrown away, words are joined
    - under 700 ms and only "haan / hmm / ok / ji", or no words at all: playback **resumes** from the word where it stopped.
    - otherwise: the reply is **cancelled**. The heard part is worked out from what was played, and the model's history keeps only that, marked as interrupted.
 
-GPT-Live decides for itself whether it was interrupted. We silence the phone after 320 ms of speech and play the rest if it carries on. The Realtime fallback uses OpenAI's own detection.
+GPT-Live decides for itself whether it was interrupted. We silence the phone after 180 ms of speech and play the rest if the sound was short or the model carries on. The Realtime fallback uses OpenAI's own detection.
 
 ## Nothing is charged unless it can work
 

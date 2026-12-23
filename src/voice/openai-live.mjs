@@ -9,7 +9,8 @@ import { speechProblem } from '../guard/speech.mjs';
 
 
 const CUSHION_MS = 60; // against uneven arrival
-const OVER_MS = 320; // longer than "haan"
+const OVER_MS = 180; // voice over the agent before the phone goes quiet
+const SHORT_MS = 340; // a sound this short was "haan" or a cough: carry on at once
 const GAP_MS = 350; // this long without sound = the model has finished speaking
 
 export class OpenAiLive extends EventEmitter {
@@ -69,7 +70,7 @@ export class OpenAiLive extends EventEmitter {
     if (v.voiced && v.speechMs >= OVER_MS && this.playout.busy && !this.playout.paused && !this.saying) {
       this.playout.pause();
       this.pausedAt = this.now();
-    }
+    } else if (this.playout.paused && v.silenceMs >= 100 && v.speechMs < SHORT_MS) this.playout.resume();
     this.over = v.voiced && v.speechMs >= 240 && this.playout.busy ? this.now() : this.over;
   }
 
