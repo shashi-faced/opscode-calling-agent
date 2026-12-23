@@ -61,7 +61,8 @@ export class Ear {
       if (this.quiet >= 20 || this.burst === 0) { this.cross = 0; this.samples = 0; this.counted = false; }
       this.quiet = 0;
       this.burst += 10;
-      for (const x of f) { const v = decodeSample(x); if ((v >= 0) !== (this.last >= 0)) this.cross++; this.last = v; this.samples++; }
+      // The word may begin in the middle of its first 10 ms, so those do not count for the pitch.
+      for (const x of f) { const v = decodeSample(x); if (this.burst > 10) { if ((v >= 0) !== (this.last >= 0)) this.cross++; this.samples++; } this.last = v; }
       if (!this.counted && this.burst >= 120) {
         const hz = (this.cross / 2 / this.samples) * 8000;
         const k = Math.round((hz - pitchOf(0)) / STEP_HZ);

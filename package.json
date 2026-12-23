@@ -8,7 +8,7 @@
   "files": ["bin", "src", "agent", "sim", "docs", "README.md"],
   "engines": { "node": ">=20.18.1" },
   "scripts": {
-    "test": "node --test --test-concurrency=4 test/*.test.mjs",
+    "test": "node --test --test-concurrency=2 test/*.test.mjs",
     "sim": "node sim/run.mjs"
   },
   "license": "MIT",

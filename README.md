@@ -40,9 +40,11 @@ Node 20.18.1 or newer.
 
 | Setup | Median | 95% | Silent after an interruption |
 |---|---|---|---|
-| Claude + Sarvam | 851 ms | 1,157 ms | 213 ms |
-| Claude + ElevenLabs | 860 ms | 1,162 ms | 207 ms |
-| GPT-Live | 759 ms | 1,021 ms | 430 ms |
+| Claude + Sarvam | 850 ms | 1,156 ms | 199 ms |
+| Claude + ElevenLabs | 857 ms | 1,156 ms | 212 ms |
+| GPT-Live | 760 ms | 1,022 ms | 227 ms |
+
+The medians at the ear miss the targets (800 ms and 700 ms) by about 60 ms; details in [docs/LATENCY.md](docs/LATENCY.md).
 
 **Real:** only connection times from this laptop, without a key (docs/LATENCY.md). Voice quality, real provider speed and the phone line are not measured yet.
 

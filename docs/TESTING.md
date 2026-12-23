@@ -18,7 +18,7 @@ Reports always say which level produced a number.
 - **A stand-in carrier**: accepts Plivo's call request, fetches the answer instructions, opens the audio connection, signs its requests, sends 20 ms frames in real time, buffers and plays what it receives, and honours `clearAudio`.
 - **A pretend person** with a script, who speaks, pauses, interrupts, says "haan" over the agent, stays silent, or hangs up.
 
-Synthetic speech is voice-like sound with syllable rhythm. The stand-in transcriber detects it from the audio it really receives, then returns the script's words. So the audio path and timing are real; recognition is not tested.
+Synthetic speech is sound with a word rhythm; each sentence has its own pitch. The stand-in transcriber works out sentence and number of words from the audio it really receives, so lost or late sound shows up as wrong words. So the audio path and timing are real; recognition is not tested.
 
 Delays used by the stand-ins:
 
@@ -68,4 +68,4 @@ Steps are in FIRST-CALL.md. First to your own phone, then to someone who agreed.
 
 ## Looking after the laptop
 
-It overheats under load. The tests use no speech models and no heavy work; simulated calls mostly wait. The Opscode app build is the only heavy step and runs behind the temperature guard.
+It overheats under load. The tests use no speech models; simulated calls mostly wait. `npm test` starts many short programs, two at a time, and still reaches 94 °C for a moment (33 s in all). All simulated calls together stay below 70 °C, so one real call is light work. The Opscode app build is the only heavy step and runs behind the temperature guard.

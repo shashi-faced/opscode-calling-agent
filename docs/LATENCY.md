@@ -17,6 +17,21 @@ It is measured in two places:
 | Pipeline | 800 ms | 1,300 ms |
 | Stop talking when interrupted | 250 ms | 400 ms |
 
+## Simulated result, 24 December 2026
+
+52 simulated calls, all passed. **The providers' delays are assumptions** (listed in TESTING.md), so this shows what our own code adds, not how fast a real call will be. It contains 30 ms each way between the phone company and the laptop, but not the mobile network, which adds roughly 100 to 300 ms.
+
+| Setup | Replies | Median at the ear | 95% | Slowest | Median at the laptop | 95% | Silent after an interruption |
+|---|---|---|---|---|---|---|---|
+| Sarvam + Claude | 30 | 850 ms | 1,156 ms | 1,198 ms | 779 ms | 1,084 ms | 199 ms |
+| ElevenLabs v4 + Claude | 15 | 857 ms | 1,156 ms | 1,156 ms | 795 ms | 1,082 ms | 212 ms |
+| ElevenLabs Flash + Claude | 15 | 862 ms | 1,156 ms | 1,156 ms | 795 ms | 1,085 ms | 198 ms |
+| OpenAI, step by step | 15 | 861 ms | 1,161 ms | 1,161 ms | 796 ms | 1,085 ms | 182 ms |
+| GPT-Live | 30 | 760 ms | 1,022 ms | 1,399 ms | 687 ms | 958 ms | 227 ms |
+| GPT-Realtime mini (fallback) | 15 | 602 ms | 937 ms | 937 ms | 528 ms | 862 ms | 274 ms |
+
+Against the targets: at the laptop all medians and slow cases are met. At the ear the slow cases are met, but the median misses by about 60 ms for the pipeline and for GPT-Live. Going silent when interrupted is met, except the fallback model (274 instead of 250 ms). A busy laptop added 6.6 ms (99% of frames).
+
 If a real provider test misses the pipeline median by more than half (over 1.2 s), the agent's settings test says so and recommends another setup.
 
 ## Measured from this laptop, 24 December 2026
@@ -32,6 +47,15 @@ No key was used; these are plain connection times.
 | OpenAI | not visible without a key | the edge answers in 5 ms, the model is further away |
 | Plivo | about 25 ms | India |
 | Twilio | about 50 ms | nearest region offered for streams is not India |
+
+Does a connection stay open between two replies? Asked without a key, so the answer is only "not allowed":
+
+| | First request | Again at once | After 35 s of quiet |
+|---|---|---|---|
+| Claude | 521 ms | 273 ms | 308 ms |
+| OpenAI | 516 ms | 417 ms | 1,415 ms (one sample; the same connection was used) |
+
+So one connection lasts through a long sentence, and opening a new one would cost about 250 ms.
 
 ## Pipeline budget
 
