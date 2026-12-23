@@ -13,9 +13,9 @@ import { SCRIPT, REPLIES } from '../sim/scenarios.mjs';
 const BIN = path.join(import.meta.dirname, '..', 'bin', 'calling-agent.mjs');
 const sleep = (ms) => new Promise((r) => { setTimeout(r, ms); });
 
-async function world({ act = async () => {}, phonePlan, settings = {}, keys = KEYS, ringMs, prepare = {} }) {
+async function world({ act = async () => {}, phonePlan, settings = {}, keys = KEYS, ringMs, prepare = {}, trouble }) {
   const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'calling-e2e-'));
-  const providers = await startProviders({ script: SCRIPT, replies: REPLIES, seed: 3 });
+  const providers = await startProviders({ script: SCRIPT, replies: REPLIES, seed: 3, trouble });
   const phone = await startPhone({ script: SCRIPT, act, plan: phonePlan, seed: 3, ringMs });
   const env = { ...process.env, OPSCODE_CALLING_HOME: HOME, OPSCODE_CALLING_ENDPOINTS: JSON.stringify({ ...providers.endpoints, carrier: phone.base }) };
   const tool = (name, params = {}) => new Promise((resolve) => { execFile(process.execPath, [BIN, 'tool', name, '--b64', Buffer.from(JSON.stringify(params)).toString('base64')], { env }, (_e, out) => resolve(JSON.parse(out.trim().split('\n').at(-1)))); });
@@ -50,6 +50,14 @@ test('a complete call: confirm, talk, goodbye, summary, recording', { concurrenc
       } finally { await w.close(); }
     }),
     t.test('busy', async () => { const w = await world({ phonePlan: 'busy' }); try { assert.equal((await w.confirm()).ok, true); const s = await w.until((x) => x.status === 'ended'); assert.equal(s.outcome, 'busy'); } finally { await w.close(); } }),
+    t.test('nobody answers', async () => { const w = await world({ phonePlan: 'noAnswer' }); try { await w.confirm(); const s = await w.until((x) => x.status === 'ended'); assert.equal(s.outcome, 'no_answer'); } finally { await w.close(); } }),
+    t.test('key without GPT-Live: the earlier voice model takes over before dialling', async () => {
+      const w = await world({ trouble: { noLive: true }, settings: { voiceProvider: 'default' }, act: async (p) => { await p.wait(400); await p.say(0); await p.listen(); await p.wait(200); await p.say(5); } });
+      try {
+        await w.confirm(); const s = await w.until((x) => ['ended', 'failed'].includes(x.status));
+        assert.equal(s.status, 'ended', s.error); assert.match(s.warning, /cannot use GPT-Live/); assert.match(s.engine, /gpt-realtime-2\.1-mini/); assert.match(s.transcript[0].text + s.transcript[1]?.text, /AI/);
+      } finally { await w.close(); }
+    }),
     t.test('stop while it rings', async () => {
       const w = await world({ ringMs: 20_000 });
       try { await w.confirm(); await w.until((x) => x.status === 'ringing'); assert.equal((await w.tool('call_hangup')).ok, true); const s = await w.until((x) => x.status === 'ended'); assert.equal(s.outcome, 'stopped'); assert.equal(w.phone.person.hangupRequested, true); } finally { await w.close(); }

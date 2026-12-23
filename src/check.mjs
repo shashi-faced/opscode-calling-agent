@@ -1,8 +1,8 @@
 // "Test my setup": uses the real services for a few seconds and reports what works and how fast it is.
 // It never dials. Costs well under one rupee.
 import { loadSettings, loadSecrets, resolvePlan, resolveCarrier, scrubber } from './settings.mjs';
-import { endpoints, makeCarrier, makeLlm, makeStt, makeTts, voiceMaker } from './build.mjs';
-import { CallSession } from './engine/session.mjs';
+import { endpoints, makeCarrier, makeLlm, makeStt, makeTts } from './build.mjs';
+import { connectCall } from './connect.mjs';
 import { PhraseSplitter } from './engine/phrases.mjs';
 import { silence } from './audio/mulaw.mjs';
 import { findProgram } from './tunnel.mjs';
@@ -66,12 +66,10 @@ async function pipelineChecks(plan, secrets, add) {
 async function voiceChecks(plan, secrets, add) {
   await add('Voice-to-voice', async () => {
     const call = { purpose: 'A short sound test.', role: 'test caller', onBehalfOf: 'Opscode', agentName: loadSettings().agentName, basis: 'own_number' };
-    const { make, lines } = voiceMaker({ plan, secrets, call, log: () => {} });
-    const s = new CallSession({ makeVoice: make, lines });
     let ms = 0;
+    const t = performance.now();
+    const { session: s, lines, note } = await connectCall({ plan, secrets, call });
     try {
-      const t = performance.now();
-      await s.connect();
       const connected = performance.now() - t;
       s.playout.start();
       const t1 = performance.now();
@@ -80,7 +78,7 @@ async function voiceChecks(plan, secrets, add) {
       s.voice.say(lines.opening, {});
       ms = await Promise.race([started, wait(9000)]);
       if (!ms) throw new Error('the voice did not speak.');
-      return `connected in ${Math.round(connected)} ms, spoke ${Math.round(ms)} ms after being asked`;
+      return `connected in ${Math.round(connected)} ms, spoke ${Math.round(ms)} ms after being asked${note ? `. ${note}` : ''}`;
     } finally { s.playout.stop(); s.voice.close(); }
   });
   return null;

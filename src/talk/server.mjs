@@ -10,8 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { safeEqual } from '../telephony/base.mjs';
 import { loadSettings, loadSecrets, resolvePlan, scrubber } from '../settings.mjs';
-import { voiceMaker } from '../build.mjs';
-import { CallSession } from '../engine/session.mjs';
+import { connectCall } from '../connect.mjs';
 import { Resampler } from '../audio/resample.mjs';
 import { bufferToPcm, pcmToMulaw } from '../audio/mulaw.mjs';
 import { promptProblems } from '../guard/policy.mjs';
@@ -77,9 +76,10 @@ export async function startTalkServer({ port = 0, idleMs = 10 * 60_000, onIdle =
       if (problems.length) { out({ type: 'error', text: problems.join(' ') }); return; }
       const p = { ...plan, language: ['hinglish', 'hindi', 'english'].includes(m.language) ? m.language : plan.language };
       if (!p.ok) { out({ type: 'error', text: `Missing: ${p.missing.join('; ')}.` }); return; }
-      const { make, lines } = voiceMaker({ plan: p, secrets, call, log: (event, x) => out({ type: 'log', event, ...x }) });
-      session = new CallSession({ makeVoice: make, lines, options: { maxMs: settings.maxMinutes * 60_000, detectVoicemail: false, helloWaitMs: 600 } });
-      try { await session.connect(); } catch (e) { out({ type: 'error', text: clean(e.message) }); session = null; return; }
+      try {
+        const voice = await connectCall({ plan: p, secrets, call, log: (event, x) => out({ type: 'log', event, ...x }), options: { maxMs: settings.maxMinutes * 60_000, detectVoicemail: false, helloWaitMs: 600 }, onSession: (s) => { session = s; } });
+        if (voice.note) out({ type: 'note', text: voice.note, summary: voice.plan.summary });
+      } catch (e) { out({ type: 'error', text: clean(e.message) }); session = null; return; }
       if (ws.readyState !== 1) { session.finish('stopped', 'you'); return; }
       session.on('transcript', (e) => out({ type: 'line', ...e }));
       session.on('transcript_changed', () => out({ type: 'lines', lines: session.transcript }));

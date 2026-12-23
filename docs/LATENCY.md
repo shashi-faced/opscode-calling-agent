@@ -43,7 +43,7 @@ Overlapping them:
 
 | Stage | Time | Runs in parallel with |
 |---|---|---|
-| Notice a pause (energy detector, 20 ms frames) | 120 ms | |
+| Notice a pause (energy detector, 20 ms frames) | 80 ms | |
 | Partial transcript already there from streaming | 0 to 150 ms | the pause |
 | Model's first words (short prompt, no thinking) | 350 to 550 ms | deciding whether the turn is over |
 | First phrase complete (4 to 8 words) | 40 to 80 ms | same |
@@ -56,7 +56,7 @@ The reply plays at whichever is later: "ready" or "turn confirmed". So the wait 
 ## The techniques
 
 1. **Everything streams.** No stage waits for the previous one to finish.
-2. **Head start (speculation).** After 120 ms of quiet, the reply is started from the partial transcript and its audio is held back. If the person continues, it is thrown away. If the final transcript says the same thing, the held audio plays at once. If a number or key word changed, it is redone. Cost: a few discarded replies, fractions of a paisa each on a small model.
+2. **Head start (speculation).** After 80 ms of quiet, the reply is started from the partial transcript and its audio is held back. If the person continues, it is thrown away. If the final transcript says the same, the held audio plays at once. Only another spelling or a word without meaning ("ji", "hai", "please") may differ; for anything else the reply is redone. Cost: a few discarded replies, fractions of a paisa each on a small model.
 3. **Smart end of turn.** Silence needed depends on the words:
 
    | What was said | Silence needed |
@@ -66,10 +66,10 @@ The reply plays at whichever is later: "ready" or "turn confirmed". So the wait 
    | Unclear | 480 ms |
    | Ends in "and", "lekin", "matlab", "um", or digits being read out | 1,000 ms |
 
-   ElevenLabs' own turn prediction, when used, shifts these.
+   The transcriber is asked for its final text after 200 ms of quiet (ElevenLabs 280 ms), so it usually arrives while we are still waiting.
 4. **First phrase, not first paragraph.** Speech starts at the first natural break after three words.
 5. **Short spoken replies.** One or two sentences. Quicker to start and easier to interrupt.
-6. **Warm connections.** Every socket is open and the prompt is cached before the phone rings. The opening line is already rendered.
+6. **Warm connections.** Every socket is open and the prompt is cached before the phone rings. The opening line is already rendered. Node closes idle web connections after 4 seconds, which would cost a new connection (about 250 ms) after every long sentence; ours stay open for minutes. For the same reason a discarded draft is left to finish unheard instead of being cut off, which would close its connection.
 7. **Phone audio end to end.** Providers are asked for 8 kHz µ-law, so nothing is converted on the way.
 8. **Small playback lead.** At most 240 ms of audio is ahead at the carrier, so an interruption takes effect at once.
 9. **Region.** Sarvam is in India. For Claude and OpenAI the distance is part of every reply; that is why only one trip per turn is allowed, with no tool calls while talking.
@@ -78,6 +78,8 @@ The reply plays at whichever is later: "ready" or "turn confirmed". So the wait 
 ## Voice-to-voice budget
 
 GPT-Live decides by itself when to speak, so there is one stage: network there, model, network back. Phone audio passes through unchanged. Our share is under 10 ms per frame plus a 60 ms jitter cushion.
+
+When the person speaks over it for 320 ms (longer than "haan"), the phone goes quiet at once. If the model carries on, it was not an interruption and the rest plays after all.
 
 ## What gets reported
 

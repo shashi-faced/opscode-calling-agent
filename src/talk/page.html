@@ -80,6 +80,7 @@ function connect(){
 }
 function told(m){
   if(m.type==='setup'){$('engine').textContent=m.plan.ok?m.plan.summary:'Not ready. Missing: '+m.plan.missing.join('; ')+'. Add it in the agent\'s settings in Opscode.';$('start').disabled=!m.plan.ok;$('language').value=m.language;if(!$('who').value)$('who').value=m.onBehalfOf||'';}
+  else if(m.type==='note'){$('engine').textContent=m.summary+'. '+m.text;}
   else if(m.type==='live'){$('msg').textContent='';$('live').hidden=false;}
   else if(m.type==='line')line(m);
   else if(m.type==='lines'){$('lines').replaceChildren();m.lines.forEach(line);}

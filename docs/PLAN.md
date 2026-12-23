@@ -1,6 +1,6 @@
 # Calling Agent: implementation plan
 
-Written 24 December 2026, before any code. Prices, model names and rules were read from the providers' and TRAI's own pages on that date; sources are in [PROVIDERS.md](PROVIDERS.md), [TELEPHONY.md](TELEPHONY.md) and [INDIA-RULES.md](INDIA-RULES.md).
+Written 24 December 2026, before any code, and updated the same day where building it led to a better choice (section 13). Prices, model names and rules were read from the providers' and TRAI's own pages on that date; sources are in [PROVIDERS.md](PROVIDERS.md), [TELEPHONY.md](TELEPHONY.md) and [INDIA-RULES.md](INDIA-RULES.md).
 
 Companion documents: [ARCHITECTURE.md](ARCHITECTURE.md) (parts and data flow), [LATENCY.md](LATENCY.md) (budget and targets), [TESTING.md](TESTING.md) (what is simulated and what is real).
 
@@ -35,13 +35,13 @@ The simulated tests can prove our own code is fast and handles turns properly. T
 | Topic | Choice | Why |
 |---|---|---|
 | Voice-to-voice | OpenAI `gpt-live-1.2`; `gpt-realtime-2.1` if the key cannot use GPT-Live | Full duplex, takes µ-law 8 kHz, flat price |
-| Pipeline listening | Sarvam `saaras:v4`, ElevenLabs `scribe_v3_live`, or OpenAI `gpt-live-transcribe` | All stream partial words. Sarvam is hosted in India. ElevenLabs predicts end of turn |
+| Pipeline listening | Sarvam `saaras:v4`, ElevenLabs `scribe_v3_live`, or OpenAI `gpt-live-transcribe` | All stream partial words. Sarvam is hosted in India |
 | Pipeline brain | Claude `claude-haiku-5-5` or OpenAI `gpt-6-luna`; larger models selectable | The first words matter most on a call. Bigger models think before speaking and cannot be told not to |
 | Pipeline voice | Sarvam `bulbul:v4-flash`, ElevenLabs `eleven_v4_turbo` (or `eleven_flash_v2_5`) | Built for real-time speech; both do Hindi and English |
-| Default voice | The OpenAI voice from the same key; otherwise a local Piper voice, clearly marked as robotic | OpenAI's separate text-to-speech models shut down on 6 January 2027, so nothing is built on them |
+| Default voice | The OpenAI voice from the same key; without an OpenAI key, the voice of whichever hearing/speaking key there is (Sarvam or ElevenLabs) | OpenAI's separate text-to-speech models shut down on 6 January 2027, so nothing is built on them |
 | Carrier | **Plivo** recommended; Twilio and Exotel adapters | Indian numbers, individual KYC, ₹0.38/min with audio streaming included |
 | Reaching the laptop | A tunnel only while a call runs, or a public address you set | No server to rent for the first calls |
-| Runtime | Node package like the other Opscode agents; one small dependency for WebSockets (`ws`) and Anthropic's official SDK | No heavy local models, so the laptop stays cool |
+| Runtime | Node package like the other Opscode agents; three dependencies: Anthropic's official SDK, `ws` (WebSockets) and `undici` (keeps connections open between replies) | No heavy local models, so the laptop stays cool |
 
 ## 4. One choice you should know about
 
@@ -84,7 +84,7 @@ Rough running cost per minute of talk (₹90 to a dollar assumed):
 - **Interruption.** When the person speaks over the agent, it goes quiet at once. If it was only "haan", "hmm" or a cough, it carries on from the same word. If it was a real interruption, the rest is dropped, and the model's memory is cut to what was actually heard.
 - **Silence.** After 7 s it asks if they are still there; again after another 7 s; then says goodbye.
 - **Noise.** The threshold follows the background level, and sound without words does not count as a turn.
-- **Voicemail, busy, no answer, switched off.** Reported by the carrier and also recognised from the recorded announcement. By default it hangs up; optionally leaves one short message.
+- **Voicemail, busy, no answer, switched off.** Reported by the carrier and also recognised from the recorded announcement. It hangs up without leaving a message.
 - **Ending.** Goodbye is spoken fully, then 1.2 s for a last word, then hang up.
 - **Longest call.** 5 minutes by default (1 to 20). It starts wrapping up 25 s before the limit. The carrier gets a hard limit too, in case this laptop dies mid-call.
 
@@ -120,13 +120,23 @@ Hindi, English and Hinglish. Hindi words are written in Devanagari for the voice
 
 | Risk | How it is handled |
 |---|---|
-| Key cannot use GPT-Live | Settings test says so; falls back to `gpt-realtime-2.1` before dialling |
+| Key cannot use GPT-Live | The settings test says so; the call uses `gpt-realtime-2.1-mini` instead, decided before dialling. It is never dearer than the price on the card |
 | Tunnel drops mid-call | Carrier ends the call by its own limit; the card says what happened |
 | Provider's real messages differ from its docs | Adapters are small and isolated; the settings test and talk mode find it before a paid call |
-| Quick tunnel routes through a far city | The self-test measures the round trip before dialling and warns above 250 ms |
+| Quick tunnel routes through a far city | The round trip is measured before dialling; above 250 ms the card warns |
 | Plivo's India rule: both ends of the media must be in India | The laptop is in India; a foreign server would be cut off (hang-up code 2070) |
 | Laptop overheats | No local speech models; the whole call is network traffic and light arithmetic |
 
 ## 12. Not in this version
 
 Incoming calls, transfer to a person, calling lists, voice cloning, and the option where OpenAI phones the carrier directly over SIP. The last one would remove the tunnel altogether, but needs an encrypted SIP trunk; worth a look once the first calls work.
+
+## 13. What changed while building
+
+| Plan said | Built | Why |
+|---|---|---|
+| Local Piper voice when there is no voice key | Dropped | It sounds robotic, needs a download, and something still has to *listen*, so it could not make a call possible anyway |
+| ElevenLabs decides when a turn is over | We decide, for all three | One rule for all providers, and exactly one final text per sentence |
+| A prepared reply is used if the text changed only a little | Only if no word with meaning changed | The simulated calls showed that "thank you" at the end was ignored. "Monday" instead of "Tuesday" would have been, too |
+| GPT-Live handles interruptions alone | We also silence the phone at once | Otherwise the person heard the agent for over half a second longer |
+| Agent uses the app's ordinary tools | It has none of them | In Opscode an empty tool list means *all* tools, including a terminal, and a terminal could start a call |

@@ -43,7 +43,7 @@ Speech-to-speech at $0.08 a minute plus model use. ElevenLabs quotes 620 ms to f
 | Address | `wss://api.sarvam.ai/speech-to-text-realtime/ws` | `wss://api.elevenlabs.io/v1/speech-to-text/realtime` | `wss://api.openai.com/v1/realtime?intent=transcription` |
 | Phone audio directly | yes, `mulaw` 8000 | yes, `ulaw_8000` | yes, `audio/pcmu` |
 | Partial words | yes, `stream_type=fast` | yes, each with a turn probability | yes, `delay` setting |
-| Who ends the turn | we do (`endpointing=manual`) | its turn prediction, plus us | we do (`commit`) |
+| Who ends the turn | we do (`endpointing=manual`) | we do (`commit`) | we do (`commit`) |
 | Hindi, English, mixed | 23 languages, auto detect | 90+ languages | yes, `languages` hint |
 | Price | ₹0.49/min | $0.22/hour | $0.017/min |
 
@@ -64,20 +64,18 @@ Mixed speech: Sarvam's `codemix` output applies only to the final text, not to p
 
 ## Text-to-speech
 
-| | Sarvam `bulbul:v4-flash` | ElevenLabs `eleven_v4_turbo` | ElevenLabs `eleven_flash_v2_5` | OpenAI `gpt-realtime-2.1-mini` reading text | Piper (local) |
-|---|---|---|---|---|---|
-| Address | `wss://api.sarvam.ai/text-to-speech/ws` | `…/v1/text-to-dialogue/stream-input` | `…/v1/text-to-speech/{voice}/multi-stream-input` | Realtime socket | process on this laptop |
-| Phone audio directly | `mulaw`, 8000 | `ulaw_8000` | `ulaw_8000` | `audio/pcmu` | converted here |
-| Quoted model delay | not published | about 100 ms | about 100 ms | not published | about 50 to 150 ms |
-| Hindi / Hinglish | yes; `enhi` voices for mixed speech | yes | yes | yes | separate Hindi and English voices |
-| Price | ₹2 per 1,000 characters | $0.04 per 1,000 characters | $0.04 per 1,000 characters | audio tokens | free |
-| Naturalness | made for Indian call use | most expressive | plainer | good | robotic |
+| | Sarvam `bulbul:v4-flash` | ElevenLabs `eleven_v4_turbo` | ElevenLabs `eleven_flash_v2_5` | OpenAI `gpt-realtime-2.1-mini` reading text |
+|---|---|---|---|---|
+| Address | `wss://api.sarvam.ai/text-to-speech/ws` | `…/v1/text-to-dialogue/stream-input` | `…/v1/text-to-speech/{voice}/multi-stream-input` | Realtime socket |
+| Phone audio directly | `mulaw`, 8000 | `ulaw_8000` | `ulaw_8000` | `audio/pcmu` |
+| Quoted model delay | not published | about 100 ms | about 100 ms | not published |
+| Hindi / Hinglish | yes; `enhi` voices for mixed speech | yes | yes | yes |
+| Price | ₹2 per 1,000 characters | $0.04 per 1,000 characters | $0.04 per 1,000 characters | audio tokens |
+| Naturalness | made for Indian call use | most expressive | plainer | good |
 
 **OpenAI's `tts-1`, `tts-1-hd` and `gpt-4o-mini-tts` shut down on 6 January 2027** ([notice](https://developers.openai.com/api/docs/deprecations)). OpenAI names `gpt-realtime-2.1-mini` as the replacement and warns that it may not read a text word for word. We compare its transcript with the text and log differences.
 
-**Piper** needs a voice file (about 60 MB each) that is not on this laptop. The agent asks before downloading. It is the only choice with no voice key, and it does not reach the "real person" bar.
-
-ElevenLabs v4 Turbo has no contexts to cancel on one socket, and neither has Sarvam. For both we keep two sockets open: one speaks; if it is interrupted it is dropped and the spare takes over.
+ElevenLabs v4 Turbo has no contexts to cancel on one socket, and neither has Sarvam. For both we keep several sockets open (Sarvam 3, ElevenLabs v4 4): one speaks; if it is interrupted it is dropped and a spare takes over.
 
 ## Verified live
 

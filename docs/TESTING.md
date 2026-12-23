@@ -12,7 +12,7 @@ Reports always say which level produced a number.
 
 ## Level 1: simulated call
 
-`npm run sim` starts:
+`npm run sim` (about a minute; the report goes to `reports/`) starts:
 
 - **Stand-in providers**: local servers that speak the same messages as Sarvam, ElevenLabs, OpenAI and Claude. The real adapters connect to them; only the address differs. They answer with realistic, varied delays (seeded, so runs can be repeated).
 - **A stand-in carrier**: accepts Plivo's call request, fetches the answer instructions, opens the audio connection, signs its requests, sends 20 ms frames in real time, buffers and plays what it receives, and honours `clearAudio`.
@@ -39,7 +39,7 @@ Scenarios:
 |---|---|
 | Normal conversation | every turn answered once, in order, within target |
 | Pause in the middle of a sentence | the agent does not cut in |
-| Interruption | silent at the phone within 400 ms; unsaid text gone from the model's memory |
+| Interruption | silent at the phone within 450 ms; unsaid text gone from the model's memory |
 | "Haan" while the agent speaks | the agent carries on; nothing lost or repeated |
 | Cough or bang | no reply to noise |
 | Silence | asks twice, says goodbye, hangs up |
@@ -54,11 +54,11 @@ Scenarios:
 
 ## Unit tests
 
-`npm test`: audio conversion, voice detection, playback and what was heard, phrase splitting, end-of-turn rules, number checks, prompt and speech filters, masking, settings and secret storage, signatures, call records, tool contract, each adapter against its stand-in.
+`npm test` (under a minute): audio conversion, voice detection, playback and what was heard, phrase splitting, end-of-turn rules, number checks, prompt and speech filters, masking, settings and secret storage, signatures, call records, tool contract, each adapter against its stand-in. `test/call.test.mjs` goes the whole way the app does: settings, card, confirmation, background process, phone company, conversation, hang-up, summary.
 
 ## Level 2: talk mode
 
-`node bin/calling-agent.mjs talk` or **Talk to it** in the agent's settings. A page opens in your browser and uses the laptop microphone with echo cancellation. Audio is reduced to phone quality on purpose, and goes through the same engine as a call. Each reply shows its delay.
+`node bin/calling-agent.mjs talk` or **Talk to it** in the agent's settings. A page opens in your browser and uses the laptop microphone with echo cancellation. Audio is reduced to phone quality on purpose, and goes through the same engine as a call. Each reply shows its delay. `node sim/browser.mjs` tests this page in a hidden Chrome with a sound file as microphone.
 
 What to listen for: does it start quickly, does it stop when you interrupt, does Hindi sound right, does it wait when you think.
 

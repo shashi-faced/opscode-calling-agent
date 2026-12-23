@@ -3,8 +3,8 @@
 import path from 'node:path';
 import { loadSettings, loadSecrets, resolvePlan, resolveCarrier, scrubber } from './settings.mjs';
 import { getCall, updateCall, addLog, writeTranscript, addDoNotCall, callDir, listCalls, doNotCallList } from './calls.mjs';
-import { voiceMaker, makeCarrier, makeLlm, endpoints } from './build.mjs';
-import { CallSession } from './engine/session.mjs';
+import { makeCarrier, makeLlm, endpoints } from './build.mjs';
+import { connectCall } from './connect.mjs';
 import { MediaServer, ControlServer } from './server.mjs';
 import { openTunnel, checkTunnel } from './tunnel.mjs';
 import { Recorder } from './recorder.mjs';
@@ -52,7 +52,7 @@ export async function runCall(id) {
 
   try {
     save({ status: 'preparing', pid: process.pid });
-    const plan = resolvePlan(settings, secrets);
+    let plan = resolvePlan(settings, secrets);
     const phone = resolveCarrier(settings, secrets);
     if (!plan.ok) throw new Error(`Missing: ${plan.missing.join('; ')}.`);
     if (!phone.ok) throw new Error(`Missing: ${phone.missing.join('; ')}.`);
@@ -61,12 +61,9 @@ export async function runCall(id) {
     save({ control: await control.start(), engine: plan.summary });
 
     // 1. AI and voice
-    const { make, lines } = voiceMaker({ plan, secrets, call, log });
-    session = new CallSession({ makeVoice: make, lines, log, options: { maxMs: call.maxMinutes * 60_000 } });
-    session.on('error', () => {});
-    let earlyError = null;
-    session.voice.on('error', (e) => { earlyError ||= e; });
-    await session.connect();
+    const voice = await connectCall({ plan, secrets, call, log, options: { maxMs: call.maxMinutes * 60_000 }, onSession: (s) => { session = s; } });
+    const warnings = [];
+    if (voice.note) { plan = voice.plan; warnings.push(voice.note); save({ engine: plan.summary, warning: voice.note }); }
     log('voice_ready');
 
     // 2. a way for the phone company to reach us
@@ -78,12 +75,13 @@ export async function runCall(id) {
     server.publicBase = tunnel.url;
     const roundTrip = await checkTunnel(server.url('ping'), server.token.slice(0, 8), { firstWaitMs: settings.tunnel === 'cloudflared' && !endpoints().carrier ? 2500 : 0 });
     log('tunnel_ready', { roundTrip });
-    save({ tunnelMs: roundTrip, ...(roundTrip > 250 ? { warning: `The way from the phone company to this laptop is slow (${roundTrip} ms). Replies will feel later than usual.` } : {}) });
+    if (roundTrip > 250) warnings.push(`The way from the phone company to this laptop is slow (${roundTrip} ms). Replies will feel later than usual.`);
+    save({ tunnelMs: roundTrip, warning: warnings.join(' ') || undefined });
 
     // 3. the last check of the rules, then dial
     const no = hoursProblem({ basis: call.basis }) || historyProblem({ e164: call.number, calls: listCalls(), doNotCall: doNotCallList() });
     if (no) throw new Error(no);
-    if (earlyError) throw earlyError;
+    if (voice.earlyError()) throw voice.earlyError();
     if (state.stop) { finished = true; save({ status: 'cancelled', outcome: 'stopped', endedAt: Date.now() }); return; }
 
     const answered = new Promise((resolve) => { server.once('stream', (s) => resolve({ stream: s })); });

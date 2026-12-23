@@ -157,6 +157,12 @@ export function resolvePlan(settings = loadSettings(), secrets = loadSecrets()) 
   return { ...plan, ok: missing.length === 0 };
 }
 
+/** The same call when the key may not use GPT-Live: same gender, because the opening line depends on it, and never dearer. */
+export function withoutLive(plan) {
+  const v = OPENAI_READER_VOICES.find((x) => x.gender === plan.gender) || OPENAI_READER_VOICES[0];
+  return { ...plan, engine: 'realtime', model: 'gpt-realtime-2.1-mini', voice: v.id, gender: v.gender, rupeesPerMinute: 3, summary: `Voice-to-voice with OpenAI gpt-realtime-2.1-mini, voice ${v.label}` };
+}
+
 const CARRIER = {
   plivo: { name: 'Plivo', keys: ['plivoAuthId', 'plivoAuthToken'], rupeesPerMinute: 0.38 },
   twilio: { name: 'Twilio', keys: ['twilioAccountSid', 'twilioAuthToken'], rupeesPerMinute: 4.9 },

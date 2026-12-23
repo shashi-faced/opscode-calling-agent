@@ -75,12 +75,13 @@ export async function startProviders({ script: people, replies = {}, seed = 1, t
     const route = {
       '/speech-to-text-realtime/ws': ['sarvam', sarvamStt], '/text-to-speech/ws': ['sarvam', sarvamTts],
       '/v1/speech-to-text/realtime': ['elevenlabs', elevenStt], '/v1/text-to-dialogue/stream-input': ['elevenlabs', elevenDialogue],
-      '/v1/live/sessions': ['openai', live], '/v1/realtime': ['openai', u.searchParams.get('intent') === 'transcription' ? openaiStt : u.searchParams.get('model') === 'gpt-realtime-2.1-mini' ? openaiReader : realtime],
+      '/v1/live/sessions': ['openai', live], '/v1/realtime': ['openai', u.searchParams.get('intent') === 'transcription' ? openaiStt : u.searchParams.get('model') === 'gpt-realtime-2.1-mini' && !trouble.noLive ? openaiReader : realtime],
     }[u.pathname] || (/^\/v1\/text-to-speech\/[^/]+\/multi-stream-input$/.test(u.pathname) ? ['elevenlabs', elevenFlash] : null);
     if (!route) { socket.write('HTTP/1.1 404 Not Found\r\n\r\n'); socket.destroy(); return; }
     const [who, handler] = route;
     const given = who === 'sarvam' ? req.headers['api-subscription-key'] : who === 'elevenlabs' ? req.headers['xi-api-key'] : (req.headers.authorization || '').replace('Bearer ', '');
     if (given !== KEYS[who]) { socket.write('HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'); socket.destroy(); return; }
+    if (trouble.noLive && u.pathname === '/v1/live/sessions') { socket.write('HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'); socket.destroy(); return; }
     wss.handleUpgrade(req, socket, head, (ws) => handler(ws, u.searchParams));
   });
   const on = (ws, fn) => ws.on('message', (x) => fn(JSON.parse(x.toString())));
