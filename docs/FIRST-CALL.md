@@ -17,7 +17,7 @@ Open a chat with the Calling Agent → **📞 Call settings** at the top.
 | a Claude or OpenAI key **and** an ElevenLabs key | ElevenLabs | most voices to choose from |
 | only a Claude key | | not enough: Claude reads and writes text only |
 
-A ChatGPT *subscription* is not an API key. API keys come from platform.openai.com, console.anthropic.com, dashboard.sarvam.ai and elevenlabs.io, and each account needs some credit.
+A ChatGPT *subscription* is not an API key. API keys come from the developer pages of OpenAI, the Claude Console, Sarvam's dashboard and ElevenLabs' account page, and each account needs some credit.
 
 Type the key into the form, never into a chat. Press **Save**, then **Test my setup**. It uses the real service for a few seconds (under ₹1), shows the real speed, and does not dial.
 
@@ -39,7 +39,7 @@ Only you can do these.
 
 1. Create an account at plivo.com and choose the data region **India**. It cannot be changed later.
 2. Identity check with Aadhaar through DigiLocker.
-3. New accounts get ₹1,000 credit. Add **your own mobile** as a verified number (Sandbox numbers); a trial account can call only those.
+3. New accounts get ₹1,000 credit. Verify **your own mobile** in Plivo's console; a trial account can call only verified numbers.
 4. Rent one fixed-line number (₹200 a month).
 5. Before calling anyone else: write to Plivo support that calls from this number are made by an AI voice, and what they are for. Since September 2026 an undeclared automated call counts as spam. Suggested text:
 
