@@ -3,7 +3,7 @@
 import path from 'node:path';
 import { loadSettings, loadSecrets, resolvePlan, resolveCarrier, scrubber } from './settings.mjs';
 import { getCall, updateCall, addLog, writeTranscript, addDoNotCall, callDir, listCalls, doNotCallList } from './calls.mjs';
-import { voiceMaker, makeCarrier, makeLlm } from './build.mjs';
+import { voiceMaker, makeCarrier, makeLlm, endpoints } from './build.mjs';
 import { CallSession } from './engine/session.mjs';
 import { MediaServer, ControlServer } from './server.mjs';
 import { openTunnel, checkTunnel } from './tunnel.mjs';
@@ -74,9 +74,10 @@ export async function runCall(id) {
     carrier = makeCarrier(settings, secrets);
     server = new MediaServer({ carrier, log });
     const port = await server.start(settings.tunnel === 'own' ? settings.localPort : 0);
-    tunnel = await openTunnel({ kind: settings.tunnel, port, publicUrl: settings.publicUrl });
+    // The stand-in phone company of the tests runs on this laptop and needs no tunnel.
+    tunnel = endpoints().carrier ? { url: `http://127.0.0.1:${port}`, close() {} } : await openTunnel({ kind: settings.tunnel, port, publicUrl: settings.publicUrl });
     server.publicBase = tunnel.url;
-    const roundTrip = await checkTunnel(server.url('ping'), server.token.slice(0, 8), { firstWaitMs: settings.tunnel === 'cloudflared' ? 2500 : 0 });
+    const roundTrip = await checkTunnel(server.url('ping'), server.token.slice(0, 8), { firstWaitMs: settings.tunnel === 'cloudflared' && !endpoints().carrier ? 2500 : 0 });
     log('tunnel_ready', { roundTrip });
     save({ tunnelMs: roundTrip, ...(roundTrip > 250 ? { warning: `The way from the phone company to this laptop is slow (${roundTrip} ms). Replies will feel later than usual.` } : {}) });
 

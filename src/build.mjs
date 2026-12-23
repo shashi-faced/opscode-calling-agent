@@ -22,7 +22,7 @@ export const endpoints = () => { try { return JSON.parse(process.env.OPSCODE_CAL
 export function makeLlm(plan, secrets, ep = endpoints()) {
   const provider = plan.llm || 'openai';
   return provider === 'claude'
-    ? new ClaudeLlm({ apiKey: secrets.anthropic, model: plan.model, base: ep.claude })
+    ? new ClaudeLlm({ apiKey: secrets.anthropic, model: plan.model, ...(ep.claude ? { base: ep.claude } : {}) })
     : new OpenAiLlm({ apiKey: secrets.openai, model: plan.llm ? plan.model : 'gpt-6-luna', ...(ep.openaiHttp ? { base: ep.openaiHttp } : {}) });
 }
 
@@ -49,11 +49,11 @@ export function voiceMaker({ plan, secrets, call, log }) {
   const system = systemPrompt({ engine: plan.engine, language: plan.language, gender: plan.gender, agentName: call.agentName, onBehalfOf: call.onBehalfOf, role: call.role, purpose: call.purpose, facts: call.facts, basisText: BASIS[call.basis] });
   const ep = endpoints();
   const make = ({ playout, metrics, vad, onUserTurn }) => {
-    const common = { playout, metrics, system, lines, log };
+    const common = { playout, metrics, vad, system, lines, log };
     if (plan.engine === 'live') return new OpenAiLive({ ...common, apiKey: secrets.openai, model: plan.model, voice: plan.voice, ...(ep.openai ? { base: ep.openai } : {}) });
     if (plan.engine === 'realtime') return new OpenAiRealtime({ ...common, onUserTurn, apiKey: secrets.openai, model: plan.model, voice: plan.voice, ...(ep.openai ? { base: ep.openai } : {}) });
     const terms = [call.agentName, call.onBehalfOf].filter(Boolean);
-    return new Pipeline({ ...common, vad, onUserTurn, stt: makeStt(plan, secrets, { log, terms }, ep), llm: makeLlm(plan, secrets, ep), tts: makeTts(plan, secrets, { log }, ep) });
+    return new Pipeline({ ...common, onUserTurn, stt: makeStt(plan, secrets, { log, terms }, ep), llm: makeLlm(plan, secrets, ep), tts: makeTts(plan, secrets, { log }, ep) });
   };
   return { make, lines, system };
 }

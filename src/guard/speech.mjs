@@ -3,7 +3,7 @@ import { normalise } from '../engine/phrases.mjs';
 
 const SECRET_WORDS = '(?:otp|o t p|one time (?:password|code)|passcode|cvv|c v v|atm pin|upi pin|mpin|m pin|card number|credit card number|debit card number|card details|password|net ?banking|verification code|ओटीपी|ओ टी पी|सीवीवी|पासवर्ड|एटीएम पिन|यूपीआई पिन|कार्ड नंबर|कार्ड डिटेल्स|कार्ड की जानकारी|वेरिफिकेशन कोड)';
 const ASKING = '(?:tell|give|share|say|read|send|provide|confirm|enter|type|need|what(?: i)?s|what is|may i have|can i have|could you|batao|bataiye|bata|dijiye|do|de|chahiye|boliye|bhejiye|share|kya hai|बताइए|बताइये|बताओ|बता|दीजिए|दीजिये|दे|दो|चाहिए|बोलिए|भेजिए|शेयर|क्या है)';
-const REASSURING = /(never|not|dont|do not|wont|will not|no need|without|please avoid|nahi|nahin|mat|kabhi|kisi ko|नहीं|नही|मत|कभी|किसी को|ना )/;
+const REASSURING = /(?:^|\s)(never|not|dont|wont|no need|without|avoid|nahi|nahin|mat|na|kisi ko|नहीं|नही|मत|ना|न|किसी को)(?=\s|$)/;
 const askSecret = new RegExp(`(?:^|\\s)(?:${ASKING})(?:\\s\\S+){0,6}\\s${SECRET_WORDS}(?=\\s|$)|(?:^|\\s)${SECRET_WORDS}(?:\\s\\S+){0,5}\\s${ASKING}(?=\\s|$)`);
 
 const CLAIM_HUMAN = /(i am|im|this is) (not (an? )?(ai|a i|robot|bot|machine|computer)|(an? )?(real|actual|live) (person|human)|(an? )?human( being)?)(?=\s|$)|main (robot|ai|bot|machine) nahi|(main|mein) (ek )?(insaan|insan|asli)|मैं (रोबोट|एआई|मशीन|बॉट)( तो)? नहीं|मैं (एक )?(इंसान|असली)/;

@@ -6,10 +6,11 @@ import { ProviderError, statusHint } from '../socket.mjs';
 export const CLAUDE_MODELS = ['claude-haiku-5-5', 'claude-sonnet-5-6', 'claude-opus-5-6'];
 
 export class ClaudeLlm {
-  constructor({ apiKey, model = 'claude-haiku-5-5', base }) {
+  // The address is always given: otherwise the SDK would take one, or another sign-in, from the environment.
+  constructor({ apiKey, model = 'claude-haiku-5-5', base = 'https://api.anthropic.com' }) {
     this.model = model;
     this.fetch = warmFetch();
-    this.client = new Anthropic({ apiKey, fetch: this.fetch, maxRetries: 0, timeout: 20_000, ...(base ? { baseURL: base } : {}) });
+    this.client = new Anthropic({ apiKey, authToken: null, baseURL: base, fetch: this.fetch, maxRetries: 0, timeout: 20_000 });
   }
 
   #params(system, messages, maxTokens) {

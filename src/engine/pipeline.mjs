@@ -15,7 +15,7 @@ import { speechProblem } from '../guard/speech.mjs';
 import { msOf } from '../audio/mulaw.mjs';
 
 const T = {
-  pause: 120, // quiet before the head start begins
+  pause: 80, // quiet before the head start begins
   barge: 160, // voice over the agent before it goes silent
   bargeShielded: 1200, // same during the opening line, so a second "hello?" does not cut off who is calling
   noiseWait: 500, // quiet without any words → it was noise
@@ -143,7 +143,7 @@ export class Pipeline extends EventEmitter {
     // Head start: prepare the answer now, play it once the turn is really over.
     if (turn.quiet >= T.pause && need < 900 && !(this.reply && sameMeaning(this.reply.basis, text))) {
       if (this.reply && !this.reply.started) this.#dropReply();
-      if (!this.reply) this.#prepare(text);
+      if (!this.reply && (turn.drafts = (turn.drafts || 0) + 1) <= 8) this.#prepare(text);
     }
     const complete = [...turn.segs.values()].every((s) => s.final);
     if (turn.quiet >= need && (complete || turn.quiet >= need + T.finalWait)) this.#turnOver(turn, text, t);

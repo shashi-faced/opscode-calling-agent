@@ -15,9 +15,9 @@ const END_TOOL = {
 };
 
 export class OpenAiRealtime extends EventEmitter {
-  constructor({ apiKey, model = 'gpt-realtime-2.1', voice = 'marin', eagerness = 'high', base = 'wss://api.openai.com', playout, metrics, system, lines, log = () => {}, now = () => performance.now(), onUserTurn = () => null }) {
+  constructor({ apiKey, model = 'gpt-realtime-2.1', voice = 'marin', eagerness = 'high', base = 'wss://api.openai.com', playout, metrics, vad, system, lines, log = () => {}, now = () => performance.now(), onUserTurn = () => null }) {
     super();
-    Object.assign(this, { apiKey, model, voice, eagerness, base, playout, metrics, system, lines, log, now, onUserTurn });
+    Object.assign(this, { apiKey, model, voice, eagerness, base, playout, metrics, vad, system, lines, log, now, onUserTurn });
     this.closed = false;
     this._listenOnly = true;
     this.item = null; // the reply being played: { id, text, ms, done }
@@ -56,7 +56,7 @@ export class OpenAiRealtime extends EventEmitter {
 
   frame(buf, v) {
     if (this.closed) return;
-    if (v.voiced && v.active) { this.lastVoiced = this.now(); this.speaking = true; } else if (v.silenceMs > 700) this.speaking = false;
+    if (v.voiced && v.active) { this.lastVoiced = this.now(); this.speaking = true; } else if (v.active && v.silenceMs > 700) { this.speaking = false; this.vad.endStretch(); }
     send(this.ws, { type: 'input_audio_buffer.append', audio: buf.toString('base64') });
   }
 

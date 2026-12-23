@@ -17,12 +17,13 @@ export const LIVE_VOICES = [
 ];
 
 const CUSHION_MS = 60; // against uneven arrival
+const OVER_MS = 320; // longer than "haan"
 const GAP_MS = 350; // this long without sound = the model has finished speaking
 
 export class OpenAiLive extends EventEmitter {
-  constructor({ apiKey, model = 'gpt-live-1.2', voice = 'nira', eagerness = 'high', base = 'wss://api.openai.com', playout, metrics, system, lines, log = () => {}, now = () => performance.now() }) {
+  constructor({ apiKey, model = 'gpt-live-1.2', voice = 'nira', eagerness = 'high', base = 'wss://api.openai.com', playout, metrics, vad, system, lines, log = () => {}, now = () => performance.now() }) {
     super();
-    Object.assign(this, { apiKey, model, voice, eagerness, base, playout, metrics, system, lines, log, now });
+    Object.assign(this, { apiKey, model, voice, eagerness, base, playout, metrics, vad, system, lines, log, now });
     this.listenOnly = true;
     this.closed = false;
     this.n = 0;
@@ -31,9 +32,12 @@ export class OpenAiLive extends EventEmitter {
     this.heldMs = 0;
     this.userText = '';
     this.agentText = '';
+    this.agentWords = []; // pieces with their place in time, to know what was heard before an interruption
     this.agentRecent = '';
     this.saying = null; // a fixed sentence we asked for: { text, resolve, said, tries }
-    playout.on('finished', ({ id }) => this.#finished(id));
+    // The model reacts to an interruption by itself, so as little sound as possible may wait at the phone company.
+    playout.leadMs = 160;
+    playout.on('finished', (e) => this.#finished(e));
     playout.on('started', () => this.#started());
   }
 
@@ -66,13 +70,15 @@ export class OpenAiLive extends EventEmitter {
     this.lastFrame = this.now();
     this.#append(buf);
     if (v.voiced && v.active) this.lastVoiced = this.now();
-    if (v.started) this.voiceBegan = this.now();
-    // The model goes quiet by itself when interrupted. Only sound that is already queued here must go.
-    if (v.voiced && v.speechMs >= 300 && this.playout.busy && this.playout.aheadMs() + msOf(this.playout.queuedBytes) > 400 && !this.saying) {
-      this.metrics.interruptions.push(Math.round(v.speechMs));
-      this.playout.cancel();
-      this.#agentDone(true);
+    if (v.started) this.overSince = this.now() - this.vad.startMs;
+    if (v.active && v.silenceMs >= 500) this.vad.endStretch(); // the next sound counts from zero
+    // The model decides whether it was interrupted, but its decision needs time to travel here. So the phone goes
+    // quiet at once; if the model keeps talking ("haan" was not an interruption), the rest is played after all.
+    if (v.voiced && v.speechMs >= OVER_MS && this.playout.busy && !this.playout.paused && !this.saying) {
+      this.playout.pause();
+      this.pausedAt = this.now();
     }
+    this.over = v.voiced && v.speechMs >= 240 && this.playout.busy ? this.now() : this.over;
   }
 
   #sound(b) {
@@ -99,12 +105,24 @@ export class OpenAiLive extends EventEmitter {
 
   #checkGap() {
     const quiet = this.now() - this.lastDelta;
+    if (this.playout.paused) {
+      if (quiet > 250) { const { heardMs } = this.playout.cancel(); this.metrics.interruptions.push(Math.round(this.pausedAt - this.overSince)); this.#agentDone(true, heardMs); } else if (this.now() - this.pausedAt > 600) this.playout.resume();
+      return;
+    }
     if (!this.playout.busy && this.held.length && quiet > 120) this.#startPlaying();
     if (this.playout.busy && quiet > GAP_MS && this.playout.queuedBytes < 160) this.playout.end(this.id);
     if (!this.playout.busy && this.userText && this.now() - (this.lastVoiced || 0) > 1500) this.#flushUser();
   }
 
-  #finished(id) { if (id === this.id) { this.measured = false; this.lastVoiced = null; this.#agentDone(false); } }
+  #finished({ id, heardMs }) {
+    if (id !== this.id) return;
+    // Someone was speaking over it when it stopped: the model broke off.
+    const cut = !!this.over && this.now() - this.over < 900;
+    if (cut) this.metrics.interruptions.push(Math.round(this.now() - this.overSince));
+    else this.lastVoiced = null;
+    this.measured = false;
+    this.#agentDone(cut, heardMs);
+  }
 
   #flushUser() {
     const text = this.userText.trim();
@@ -112,10 +130,14 @@ export class OpenAiLive extends EventEmitter {
     if (text) this.emit('user', { text });
   }
 
-  #agentDone(interrupted) {
+  #agentDone(interrupted, heardMs = Infinity) {
     this.measured = false;
-    const text = this.agentText.trim();
+    this.over = null;
+    const from = this.agentWords[0]?.at ?? 0;
+    const heard = interrupted ? this.agentWords.filter((w) => w.at - from < heardMs).map((w) => w.text).join('') : this.agentText;
+    const text = heard.trim();
     this.agentText = '';
+    this.agentWords = [];
     if (text) {
       this.agentRecent = `${this.agentRecent} ${text}`.slice(-600);
       this.agentAt = this.now();
@@ -166,7 +188,7 @@ export class OpenAiLive extends EventEmitter {
     switch (m.type) {
       case 'session.started': this.emit('ready'); break;
       case 'session.output_audio.delta': if (!this.closed) this.#sound(Buffer.from(m.delta, 'base64')); break;
-      case 'session.output_transcript.delta': this.agentText += m.delta; break;
+      case 'session.output_transcript.delta': this.agentText += m.delta; this.agentWords.push({ text: m.delta, at: Number(m.start_ms) || 0 }); break;
       case 'session.input_transcript.delta': this.userText += m.delta; this.emit('partial', { text: this.userText }); break;
       case 'session.delegation.created': {
         // Delegation is used for one thing only: "please hang up".
