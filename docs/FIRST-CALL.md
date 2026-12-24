@@ -8,7 +8,7 @@ Click the agent's name at the top of Opscode → **Agent Store** → **Agents** 
 
 ## 2. Choose the voice and type your key
 
-Open a chat with the Calling Agent → **📞 Call settings** at the top.
+Open a chat with the Calling Agent → **Set up voice and keys** on the start page. The same window opens with **⚙️ Agent Settings** (first tab, **📞 Voice & calls**) and with **📞 Call settings** at the top.
 
 | You have | Choose | What happens |
 |---|---|---|
