@@ -4,7 +4,7 @@ Do the steps in this order. Steps 1 to 3 cost almost nothing and need no phone c
 
 ## 1. Install the agent
 
-Agent Store → **Calling Agent** → Install. (The store entry is in the app's source; it appears after the next app build.)
+Click the agent's name at the top of Opscode → **Agent Store** → **Agents** on the left → **Calling Agent** → **Download**. Then pick it from the same menu at the top.
 
 ## 2. Choose the voice and type your key
 
